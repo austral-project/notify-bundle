@@ -1,0 +1,94 @@
+services:
+
+##### Mercure: topics, cookie of the subscriber, updates, active subscriptions (public alias austral.notify.mercure)
+  Austral\NotifyBundle\Mercure\Mercure:
+    arguments:
+      $hub:                   '@Symfony\Component\Mercure\HubInterface'
+      $authorization:         '@Symfony\Component\Mercure\Authorization'
+      $requestStack:          '@request_stack'
+      $httpClient:            '@?http_client'
+      $logger:                '@?logger'
+      $enabled:               '%austral_notify.mercure.enabled%'
+      $domain:                '%austral_notify.mercure.domain%'
+      $contexts:              '%austral_notify.mercure.contexts%'
+      $subscriptions:         '%austral_notify.mercure.subscriptions%'
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.notify.mercure:
+    alias:                    Austral\NotifyBundle\Mercure\Mercure
+    public:                   true
+
+##### Mercure in the requests of the enabled contexts (HTTP events of http-bundle)
+  Austral\NotifyBundle\EventSubscriber\MercureHttpSubscriber:
+    arguments:
+      $mercure:               '@Austral\NotifyBundle\Mercure\Mercure'
+      $tokenStorage:          '@?security.token_storage'
+      $logger:                '@?logger'
+      $authorizationChecker:  '@?security.authorization_checker'
+    tags:
+      - { name: kernel.event_subscriber }
+
+##### Channels of Push (tag austral.notify.channel): symfony/notifier
+  Austral\NotifyBundle\Channel\SmsChannel:
+    arguments:
+      $texter:                '@?texter'
+    tags:
+      - { name: austral.notify.channel }
+
+  Austral\NotifyBundle\Channel\ChatChannel:
+    arguments:
+      $chatter:               '@?chatter'
+    tags:
+      - { name: austral.notify.channel }
+
+  Austral\NotifyBundle\Channel\NotificationChannel:
+    arguments:
+      $notifier:              '@?notifier'
+    tags:
+      - { name: austral.notify.channel }
+
+##### Channel of Push: Update of symfony/mercure (Mercure::publish() publishes now, without Push)
+  Austral\NotifyBundle\Channel\MercureChannel:
+    arguments:
+      $mercure:               '@Austral\NotifyBundle\Mercure\Mercure'
+    tags:
+      - { name: austral.notify.channel }
+
+##### API of the bundle: Push::add()->push(), public alias austral.notify.push
+  Austral\NotifyBundle\Notification\Push:
+    arguments:
+      $channels:              !tagged_iterator austral.notify.channel
+      $statusChecker:         '@Austral\ToolsBundle\Services\ServicesStatusChecker'
+      $async:                 '%austral_notify.async%'
+      $bus:                   '@?messenger.default_bus'
+      $logger:                '@?logger'
+    tags:
+      - { name: kernel.reset, method: reset }
+  austral.notify.push:
+    alias:                    Austral\NotifyBundle\Notification\Push
+    public:                   true
+
+##### Notifications of the worker (symfony/messenger); the application routes PushMessage (see the recipe)
+  Austral\NotifyBundle\Message\PushMessageHandler:
+    arguments:
+      $channels:              !tagged_iterator austral.notify.channel
+      $push:                  '@Austral\NotifyBundle\Notification\Push'
+      $logger:                '@?logger'
+    tags:
+      - { name: messenger.message_handler, handles: Austral\NotifyBundle\Message\PushMessage }
+
+##### Deployment: state (cache pool of austral_notify.deployment.cache_pool, set by the extension) and routes
+  Austral\NotifyBundle\Deployment\Deployment:
+    arguments:
+      $cache:                 '@cache.app'
+      $mercure:               '@Austral\NotifyBundle\Mercure\Mercure'
+      $key:                   '%env(default::AUSTRAL_NOTIFY_DEPLOYMENT_KEY)%'
+      $maxDuration:           '%austral_notify.deployment.max_duration%'
+      $contexts:              '%austral_notify.deployment.contexts%'
+      $logger:                '@?logger'
+
+  Austral\NotifyBundle\Controller\DeploymentController:
+    arguments:
+      $deployment:            '@Austral\NotifyBundle\Deployment\Deployment'
+    tags:
+      - { name: controller.service_arguments }

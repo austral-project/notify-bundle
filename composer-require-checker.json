@@ -1,0 +1,32 @@
+{
+  "symbol-whitelist": [
+    "Austral\\AdminBundle\\Configuration\\ConfigurationCheck",
+    "Austral\\AdminBundle\\Event\\AdminHttpEvent",
+    "Austral\\AdminBundle\\Event\\ConfigurationCheckEvent",
+    "Austral\\AdminBundle\\Event\\ObjectAdminEvent",
+    "Austral\\AdminBundle\\Module\\ModuleAction",
+    "Austral\\AdminBundle\\Routing\\AdminRouteLoader",
+    "Austral\\AdminBundle\\Routing\\AdminUrlGenerator",
+    "Austral\\EmailBundle\\Model\\EmailAttachmentFile",
+    "Austral\\EmailBundle\\Model\\TemplateEmail",
+    "Austral\\EmailBundle\\Services\\EmailDelivery",
+    "Austral\\EmailBundle\\Services\\EmailSender",
+    "Austral\\SecurityBundle\\Entity\\Interfaces\\UserInterface",
+    "Symfony\\Component\\Messenger\\MessageBusInterface",
+    "Symfony\\Contracts\\Translation\\TranslatorInterface",
+    "Twig\\Environment"
+  ],
+  "php-core-extensions": [
+    "Core",
+    "date",
+    "hash",
+    "json",
+    "mbstring",
+    "pcre",
+    "Reflection",
+    "SPL",
+    "random",
+    "standard"
+  ],
+  "scan-files": []
+}

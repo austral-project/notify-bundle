@@ -1,0 +1,44 @@
+notify:
+  deployment:
+    start:                                      'Un déploiement est en cours : le site peut être indisponible quelques instants.'
+    stop:                                       Le déploiement est terminé.
+  remove:
+    message:                                    Cet élément a été supprimé par un autre utilisateur.
+    back:                                       Retour à la liste
+  banner:
+    close:                                      Fermer le message
+  multi_user:
+    title:                                      Également sur cette page
+    close:                                      Fermer
+    open:                                       Afficher les autres utilisateurs sur cette page
+    count:                                      'Autres utilisateurs sur cette page : %count%'
+    unknown:                                    Un autre utilisateur
+  configuration:
+    async:
+      entitled:                                 Envoi asynchrone
+      description:                              'Les notifications de Push sont envoyées par le worker de Messenger quand il tourne (« austral_notify.async »).'
+    worker:
+      entitled:                                 Worker de Messenger
+      description:                              'Sans worker « messenger:consume » (vu par « austral:tools:status-checker »), les notifications partent tout de suite.'
+      no_messenger:                             'symfony/messenger n''est pas installé : les notifications partent tout de suite.'
+    mercure:
+      entitled:                                 Mercure
+      description:                              'Temps réel des pages : édition simultanée, suppressions, déploiements (« austral_notify.mercure.enabled »).'
+    hub:
+      entitled:                                 Hub Mercure
+      description:                              URL publique du hub, ouverte par les navigateurs.
+    contexts:
+      entitled:                                 Contextes avec Mercure
+      description:                              'Requêtes qui posent le cookie de l''abonné (« austral_notify.mercure.contexts »).'
+    subscriptions:
+      entitled:                                 Abonnements actifs
+      description:                              'Les utilisateurs sur le même formulaire sont affichés ; le hub doit avoir la directive « subscriptions » (« austral_notify.mercure.subscriptions »).'
+    deployment:
+      entitled:                                 Routes de déploiement
+      description:                              'Activées par la clé de « AUSTRAL_NOTIFY_DEPLOYMENT_KEY » (32 caractères au moins).'
+
+configuration:
+  descriptions:
+    notify:                                     Les notifications et le temps réel des pages.
+  categories:
+    notify:                                     Notifications

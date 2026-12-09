@@ -1,0 +1,16 @@
+# Routes of the deployment script (POST, header "X-Austral-Deployment-Key"), imported by the application:
+#
+#   # config/routes/austral_notify.yaml
+#   austral_notify:
+#     resource: '@AustralNotifyBundle/config/routes.yaml'
+#
+# Without AUSTRAL_NOTIFY_DEPLOYMENT_KEY in the environment, they answer 404.
+austral_notify_deployment_start:
+  path:         /_austral/notify/deployment/start
+  controller:   Austral\NotifyBundle\Controller\DeploymentController::start
+  methods:      [ POST ]
+
+austral_notify_deployment_stop:
+  path:         /_austral/notify/deployment/stop
+  controller:   Austral\NotifyBundle\Controller\DeploymentController::stop
+  methods:      [ POST ]

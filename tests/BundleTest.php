@@ -14,16 +14,41 @@ declare(strict_types=1);
 namespace Austral\NotifyBundle\Tests;
 
 use Austral\NotifyBundle\AustralNotifyBundle;
+use Austral\NotifyBundle\DependencyInjection\AustralNotifyExtension;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 
 /**
- * Smoke test: the bundle can be loaded. To be completed with real tests.
+ * The bundle: modern structure (config/, templates/, translations/ and assets/ at the root of the package).
  */
+#[CoversClass(AustralNotifyBundle::class)]
 final class BundleTest extends TestCase
 {
-    public function testBundleCanBeInstantiated(): void
+  /**
+   * testBundleCanBeInstantiated
+   *
+   * @return void
+   */
+  public function testBundleCanBeInstantiated(): void
+  {
+    $bundle = new AustralNotifyBundle();
+    self::assertInstanceOf(BundleInterface::class, $bundle);
+    self::assertInstanceOf(AustralNotifyExtension::class, $bundle->getContainerExtension());
+  }
+
+  /**
+   * testPath
+   *
+   * @return void
+   */
+  public function testPath(): void
+  {
+    $path = new AustralNotifyBundle()->getPath();
+    self::assertSame(\dirname(__DIR__), $path);
+    foreach (['config/services.yaml', 'config/routes.yaml', 'config/bridge/admin.yaml', 'config/bridge/email.yaml', 'translations/austral.en.yaml', 'translations/austral.fr.yaml', 'templates/admin/multi-user/multi-user.html.twig'] as $file)
     {
-        self::assertInstanceOf(BundleInterface::class, new AustralNotifyBundle());
+      self::assertFileExists("{$path}/{$file}");
     }
+  }
 }

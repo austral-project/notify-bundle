@@ -1,0 +1,10 @@
+# Services of the bridge with email-bundle, loaded only when AustralEmailBundle is enabled (AustralNotifyExtension).
+services:
+
+##### Channel of Push: TemplateEmail sent by EmailSender
+  Austral\NotifyBundle\Bridge\Email\EmailChannel:
+    arguments:
+      $sender:                '@Austral\EmailBundle\Services\EmailSender'
+      $delivery:              '@Austral\EmailBundle\Services\EmailDelivery'
+    tags:
+      - { name: austral.notify.channel }

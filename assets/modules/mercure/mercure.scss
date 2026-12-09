@@ -1,0 +1,140 @@
+/*
+ * This file is part of the Austral Notify Bundle package.
+ *
+ * (c) Austral <support@austral.dev>
+ *
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+@use "@austral/design/styles/config/config" as config;
+
+// Banners of notify-bundle (banner.js) and place of the notification "multi-user" of design-bundle (presence.js).
+// Colors: variables of the theme of design-bundle (--others-info-*, --neutral-*), as its multi-user notification.
+//
+// The banners are stacked in .austral-notify-banners, fixed at the bottom of the window: at the top they would hide
+// the topbar of the admin (breadcrumb, sticky header); on a desktop they start after the left header of the admin
+// (max-width 30rem) and stop before the button of the multi-user notification (bottom right), so they hide neither.
+.austral-notify-banners {
+  position: fixed;
+  z-index: 1000;
+  right: 8rem;
+  bottom: 2rem;
+  left: 32rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .8rem;
+  pointer-events: none;
+
+  @media #{config.$media-desktop-max} {
+    left: 2rem;
+  }
+}
+
+.austral-notify-banners-region {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .8rem;
+  width: 100%;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.austral-notify-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1.2rem;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 72rem;
+  padding: .8rem 1.2rem .8rem 1.6rem;
+  border-left: .4rem solid var(--others-info-warning-sg);
+  font-size: 1.4rem;
+  text-align: center;
+  color: var(--neutral-dark);
+  background: var(--others-info-warning-lg);
+  box-shadow: 0 0 2rem 0 var(--others-neutral-dark-opacity-sf);
+  pointer-events: auto;
+
+  &--success {
+    border-left-color: var(--others-info-succes-sg);
+    background: var(--others-info-succes-lg);
+  }
+
+  &--error {
+    border-left-color: var(--others-info-error-sg);
+    background: var(--others-info-error-lg);
+  }
+
+  .austral-notify-banner-link {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+  }
+
+  .austral-notify-banner-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.8rem;
+    height: 2.8rem;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 100%;
+    font: inherit;
+    font-size: 1.8rem;
+    line-height: 1;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: .2rem solid currentColor;
+      outline-offset: .2rem;
+    }
+  }
+}
+
+.austral-notify-multi-user {
+  position: fixed;
+  z-index: 900;
+  right: 2rem;
+  bottom: 2rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  // Open button of the notification (a native button for the keyboard), without style of its own
+  .austral-notify-multi-user-open {
+    display: block;
+    padding: 0;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: .2rem solid currentColor;
+      outline-offset: .4rem;
+      border-radius: 100%;
+    }
+  }
+
+  // The names are read by the screen readers, the avatars show the initials
+  .austral-notify-multi-user-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

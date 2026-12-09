@@ -1,0 +1,36 @@
+{#
+ # This file is part of the Austral Notify Bundle package.
+ #
+ # (c) Austral <support@austral.dev>
+ #
+ # For the full copyright and license information, please view the LICENSE
+ # file that was distributed with this source code.
+ #}
+{#
+ # Notification "multi-user" of design-bundle: the other users on the form of the same entity. Rendered once
+ # (AdminMercureSubscriber, template parameter mercure.presence.template), added to the page by the scripts of the
+ # bundle (assets/modules/mercure), which write the users in [data-notify-multi-user-list], their number in
+ # data-nb-items and in the hidden text [data-notify-multi-user-count-text] (%count% of data-label), and keep
+ # aria-expanded of the open button in step with the class is-open of multi-user.js (design-bundle). A user without
+ # name is shown with data-notify-multi-user-unknown. Hidden while the user is alone.
+ #}
+{%- trans_default_domain 'austral' -%}
+<div class="austral-notify-multi-user" data-notify-multi-user="" data-notify-multi-user-unknown="{{ 'notify.multi_user.unknown'|trans }}" hidden>
+  <div class="notification-multi-user-container" data-multi-user="">
+    <div class="reduce-container">
+      <button type="button" class="austral-notify-multi-user-open" aria-expanded="false" aria-label="{{ 'notify.multi_user.open'|trans }}" aria-describedby="austral-notify-multi-user-count" data-notify-multi-user-open="">
+        <span class="button-extend-container" data-nb-items="0" data-notify-multi-user-count="" aria-hidden="true"><twig:Austral:Picto name="austral-picto/user"/></span>
+      </button>
+      <span id="austral-notify-multi-user-count" class="visually-hidden" aria-live="polite" data-notify-multi-user-count-text="" data-label="{{ 'notify.multi_user.count'|trans }}"></span>
+    </div>
+    <div class="popup-container">
+      <div class="content-button-close">
+        <twig:Austral:Button htmlTag="button" type="button" entitled="{{ 'notify.multi_user.close'|trans }}" theme="ghost" size="sm" hideEntitled="{{ true }}">
+          <twig:block name="picto"><twig:Austral:Picto name="austral-picto/cross"/></twig:block>
+        </twig:Austral:Button>
+      </div>
+      <twig:Austral:Title htmlTag="span" size="xs" value="{{ 'notify.multi_user.title'|trans }}"/>
+      <div class="list-items" data-notify-multi-user-list=""></div>
+    </div>
+  </div>
+</div>

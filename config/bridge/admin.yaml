@@ -1,0 +1,30 @@
+# Services of the bridge with admin-bundle, loaded only when AustralAdminBundle is enabled (AustralNotifyExtension).
+services:
+
+  Austral\NotifyBundle\Bridge\Admin\EventSubscriber\AdminMercureSubscriber:
+    arguments:
+      $mercure:               '@Austral\NotifyBundle\Mercure\Mercure'
+      $deployment:            '@Austral\NotifyBundle\Deployment\Deployment'
+      $translator:            '@translator'
+      $twig:                  '@twig'
+      $logger:                '@?logger'
+    tags:
+      - { name: kernel.event_subscriber }
+
+  Austral\NotifyBundle\Bridge\Admin\Listener\DeleteListener:
+    arguments:
+      $mercure:               '@Austral\NotifyBundle\Mercure\Mercure'
+      $urls:                  '@austral.admin.url_generator'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.admin.object.delete_before', method: onDeleteBefore }
+      - { name: kernel.event_listener, event: 'austral.admin.object.delete_after', method: onDeleteAfter }
+      - { name: kernel.reset, method: reset }
+
+  Austral\NotifyBundle\Bridge\Admin\Listener\ConfigurationCheckListener:
+    arguments:
+      $push:                  '@Austral\NotifyBundle\Notification\Push'
+      $mercure:               '@Austral\NotifyBundle\Mercure\Mercure'
+      $deployment:            '@Austral\NotifyBundle\Deployment\Deployment'
+      $async:                 '%austral_notify.async%'
+    tags:
+      - { name: kernel.event_listener, event: 'austral.admin.configuration_check' }

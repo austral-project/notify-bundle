@@ -1,10 +1,13 @@
 {
     "name": "austral/notify-bundle",
     "type": "symfony-bundle",
-    "description": "Austral notify bundle",
+    "description": "Austral Notify Bundle: notifications sent at once or with Messenger (emails of email-bundle, SMS, chat and notifications of symfony/notifier) and the real time of the pages with Mercure",
     "keywords": [
         "Austral",
-        "Notify"
+        "Notify",
+        "Notifier",
+        "Mercure",
+        "Symfony"
     ],
     "license": "MIT",
     "homepage": "https://austral.dev",
@@ -17,23 +20,61 @@
     ],
     "require": {
         "php": ">=8.4 <9.0",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "austral/http-bundle": "^4.0",
         "austral/tools-bundle": "^4.0",
-        "austral/email-bundle": "^4.0",
-        "symfony/mercure": "^0.6.5",
-        "symfony/mercure-bundle": "^0.3.9",
-        "lcobucci/jwt": "^4.1.5"
+        "psr/cache": "^3.0",
+        "psr/log": "^3.0",
+        "ramsey/uuid": "^4.9.1",
+        "symfony/config": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/event-dispatcher": "^7.4",
+        "symfony/http-client-contracts": "^3.5",
+        "symfony/http-foundation": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "symfony/mercure": "^0.10",
+        "symfony/mercure-bundle": "^0.7",
+        "symfony/notifier": "^7.4",
+        "symfony/security-core": "^7.4",
+        "symfony/service-contracts": "^3.5",
+        "symfony/yaml": "^7.4"
     },
     "require-dev": {
+        "austral/admin-bundle": "^4.0",
+        "austral/email-bundle": "^4.0",
+        "austral/security-bundle": "^4.0",
         "friendsofphp/php-cs-fixer": "^3.64",
         "phpstan/phpstan": "^2.0",
-        "phpstan/phpstan-symfony": "^2.0"
+        "phpstan/phpstan-symfony": "^2.0",
+        "phpunit/phpunit": "^11.5",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/http-client": "^7.4",
+        "symfony/messenger": "^7.4",
+        "symfony/security-http": "^7.4",
+        "symfony/translation-contracts": "^3.5",
+        "symfony/twig-bundle": "^7.4",
+        "twig/twig": "^3.21"
+    },
+    "suggest": {
+        "austral/admin-bundle": "For the real time of the admin: users on the same form, deletions, deployments, configuration checks (Bridge/Admin)",
+        "austral/email-bundle": "To push the emails of the templates of email-bundle (TemplateEmail, Bridge/Email)",
+        "austral/security-bundle": "For the name, the initials and the color of the user given to the other subscribers",
+        "symfony/http-client": "To read the active subscriptions of the hub (austral_notify.mercure.subscriptions)",
+        "symfony/messenger": "To send the notifications with a worker (austral_notify.async)",
+        "symfony/mercure-notifier": "To send notifications of symfony/notifier to a Mercure hub (chatter transport)"
     },
     "config": {
         "sort-packages": true
     },
     "autoload": {
         "psr-4": {
-            "Austral\\NotifyBundle\\": ""
+            "Austral\\NotifyBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Austral\\NotifyBundle\\Tests\\": "tests/"
         }
     },
     "minimum-stability": "dev",
