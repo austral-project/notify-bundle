@@ -111,7 +111,7 @@ framework:
       failed: 'doctrine://default?queue_name=failed'
 ```
 
-A notification is queued when it is asynchronous (`async` of `push()`, else `austral_notify.async`), symfony/messenger is installed (`messenger.default_bus`), a worker `messenger:consume` runs and the notification can be queued (scalar values only: never an entity, a `TemplateEmail` with secret variables, a message with options...). Otherwise, or when the message cannot be dispatched, it is sent at once. The worker is seen through the status file written by `php bin/console austral:tools:status-checker` (tools-bundle): keep this command running, otherwise every notification is sent at once. Without routing, `PushMessage` is handled at once by the bus, in the request.
+A notification is queued when it is asynchronous (`async` of `push()`, else `austral_notify.async`), symfony/messenger is installed (`messenger.default_bus`), a worker `messenger:consume` runs and the notification can be queued (scalar values only: never an entity, a `TemplateEmail` with secret variables, a message with options...). Otherwise, or when the message cannot be dispatched, it is sent at once. The worker is seen through its heartbeat (tools-bundle, pool `austral_tools.status.cache_pool`): share this pool between the web server and the worker, otherwise every notification is sent at once. Without routing, `PushMessage` is handled at once by the bus, in the request.
 
 ### Mercure service
 

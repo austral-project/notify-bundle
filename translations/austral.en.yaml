@@ -19,7 +19,7 @@ notify:
       description:                              'The notifications of Push are sent by the worker of Messenger when it runs ("austral_notify.async").'
     worker:
       entitled:                                 Worker of Messenger
-      description:                              'Without a worker "messenger:consume" (seen by "austral:tools:status-checker"), the notifications are sent at once.'
+      description:                              'Without a worker "messenger:consume" (seen by its heartbeat), the notifications are sent at once.'
       no_messenger:                             'symfony/messenger is not installed: the notifications are sent at once.'
     mercure:
       entitled:                                 Mercure

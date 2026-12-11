@@ -137,7 +137,7 @@ The errors of the transports are logged with the class of the exception and the 
 `push(async: null)` uses `austral_notify.async`; `push(async: true)` and `push(async: false)` force it. Asynchronous notifications are queued in **one** Messenger message, `Austral\NotifyBundle\Message\PushMessage` (scalar values and arrays only, never an entity nor an object), when:
 
 - symfony/messenger is installed (the bus `messenger.default_bus`);
-- a worker `messenger:consume` runs, as seen by `ServicesStatusChecker` of tools-bundle (status file written by `php bin/console austral:tools:status-checker`, which must run too);
+- a worker `messenger:consume` runs, as seen by its heartbeat (`ServicesStatusChecker` of tools-bundle, written by the worker in the pool `austral_tools.status.cache_pool`: a pool shared by the web server and the worker when they run in separate containers);
 - the notification can be queued.
 
 These notifications are always sent at once (they cannot be queued):
@@ -163,7 +163,6 @@ framework:
 
 ```bash
 php bin/console messenger:consume async
-php bin/console austral:tools:status-checker
 ```
 
 Without routing, the message is handled at once by the bus, in the request.
@@ -410,7 +409,7 @@ services:
 - **Admin and website on the same hub.** With `admin` and `website` in `mercure.contexts` and the same domain of hub, a visit of the website writes the cookie of the admin again, with the topics of the website only: an admin open in the same browser that reconnects loses its topics until it is reloaded. `Mercure` uses the default hub of mercure-bundle only.
 - **Path of the cookie.** symfony/mercure sets the cookie on the path of the public URL of the hub (`/.well-known/mercure`): the browser sends it only to the hub, never to the pages of the site. A page of the admin without a granted user cannot know whether the cookie exists, so it always clears it (`Set-Cookie` on the login page); the logout is also covered by the listener of mercure-bundle. A user who is no longer granted and opens no page of the admin keeps the cookie until the expiry of its JWT (see the lifetime of the cookie in [Contexts and cookie of the subscriber](#contexts-and-cookie-of-the-subscriber)).
 - **Updates of `Push`.** An `Update` given to `Push` is always private. A subscriber that is not granted its topics (an anonymous visitor of the website, a page of another context) does not receive it: publish public updates with `Mercure::publish(..., private: false)`.
-- **Worker.** Without `austral:tools:status-checker` running, the worker is never seen and every notification is sent at once.
+- **Worker.** When the web server and the worker do not share the pool `austral_tools.status.cache_pool` (default `cache.app` on the filesystem, in separate containers), the worker is never seen and every notification is sent at once.
 - **Admin.** Without security (`security.authorization_checker`), or for a user without `ROLE_ADMIN_ACCESS`, the admin has no Mercure: no banner, no users on the same form.
 
 ## Administration

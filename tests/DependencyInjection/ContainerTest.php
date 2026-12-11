@@ -401,7 +401,7 @@ final class ContainerTest extends TestCase
     $container->set(HubInterface::class, $hub);
     $container->set(Authorization::class, new Authorization(new HubRegistry($hub)));
     $container->set('request_stack', new RequestStack());
-    $container->set(ServicesStatusChecker::class, new ServicesStatusChecker(sys_get_temp_dir(), []));
+    $container->set(ServicesStatusChecker::class, new ServicesStatusChecker(new ArrayAdapter()));
     $container->set('cache.app', new ArrayAdapter());
     $container->set('translator', new IdentityTranslator());
     $container->set('twig', new Environment(new ArrayLoader()));
