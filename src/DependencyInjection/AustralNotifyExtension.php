@@ -52,11 +52,11 @@ class AustralNotifyExtension extends Extension
     $loader = new YamlFileLoader($container, new FileLocator(\dirname(__DIR__, 2).'/config'));
     $loader->load('services.yaml');
     $container->getDefinition(Deployment::class)->setArgument('$cache', new Reference($config['deployment']['cache_pool']));
-    if (self::isBundleEnabled($container, 'AustralAdminBundle'))
+    if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {
       $loader->load('bridge/admin.yaml');
     }
-    if (self::isBundleEnabled($container, 'AustralEmailBundle'))
+    if ($this->isBundleEnabled($container, 'AustralEmailBundle'))
     {
       $loader->load('bridge/email.yaml');
     }
@@ -70,7 +70,7 @@ class AustralNotifyExtension extends Extension
    *
    * @return bool
    */
-  private static function isBundleEnabled(ContainerBuilder $container, string $name): bool
+  private function isBundleEnabled(ContainerBuilder $container, string $name): bool
   {
     $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
 

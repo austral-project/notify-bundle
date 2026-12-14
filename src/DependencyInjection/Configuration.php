@@ -73,7 +73,7 @@ class Configuration implements ConfigurationInterface
         ->end()
       ->end()
       ->validate()
-        ->always(self::validateDeploymentContexts(...))
+        ->always($this->validateDeploymentContexts(...))
       ->end();
 
     return $treeBuilder;
@@ -90,7 +90,7 @@ class Configuration implements ConfigurationInterface
    * @throws \InvalidArgumentException when a context of deployment.contexts is not in mercure.contexts (turned into an
    *                                   InvalidConfigurationException by symfony/config)
    */
-  private static function validateDeploymentContexts(array $config): array
+  private function validateDeploymentContexts(array $config): array
   {
     $missing = array_diff($config['deployment']['contexts'], $config['mercure']['contexts']);
     if ([] !== $missing)
