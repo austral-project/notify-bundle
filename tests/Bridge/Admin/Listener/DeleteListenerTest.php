@@ -26,12 +26,18 @@ use Austral\NotifyBundle\Tests\Fixtures\RecordingHub;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Mercure\HubInterface;
+use Symfony\Component\Mercure\Update;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
- * DeleteListener: after the deletion of an entity, {"type": "remove"} is published to the topic of its form.
+ * DeleteListener: after the deletion of entities, {"type": "remove"} is published to the topics of their forms, once at the
+ * end of the request.
  */
 #[CoversClass(DeleteListener::class)]
 final class DeleteListenerTest extends TestCase
@@ -53,6 +59,7 @@ final class DeleteListenerTest extends TestCase
     $listener->onDeleteBefore($event);
     $entity->id = null;
     $listener->onDeleteAfter($event);
+    $listener->onResponse($this->response());
 
     self::assertCount(1, $hub->updates);
     self::assertSame(['https://example.com/admin/pages/12'], $hub->updates[0]->getTopics());
@@ -60,6 +67,7 @@ final class DeleteListenerTest extends TestCase
     self::assertTrue($hub->updates[0]->isPrivate());
 
     $listener->onDeleteAfter($event);
+    $listener->onResponse($this->response());
     self::assertCount(1, $hub->updates, 'Published once');
   }
 
@@ -78,6 +86,7 @@ final class DeleteListenerTest extends TestCase
 
     $listener->onDeleteBefore($event);
     $listener->onDeleteAfter($event);
+    $listener->onResponse($this->response());
 
     self::assertCount(1, $hub->updates);
     self::assertSame(['type' => 'remove', 'tabId' => null, 'url' => '/admin/pages'], json_decode($hub->updates[0]->getData(), true));
@@ -96,6 +105,7 @@ final class DeleteListenerTest extends TestCase
 
     $listener->onDeleteBefore($event);
     $listener->onDeleteAfter($event);
+    $listener->onResponse($this->response());
 
     self::assertSame(['https://example.com/admin/pages/a%2Fb%20c'], $hub->updates[0]->getTopics());
     self::assertNull(json_decode($hub->updates[0]->getData(), true)['tabId'] ?? null);
@@ -116,6 +126,7 @@ final class DeleteListenerTest extends TestCase
 
     $listener->onDeleteBefore($event);
     $listener->onDeleteAfter($event);
+    $listener->onResponse($this->response());
 
     self::assertSame(['type' => 'remove', 'tabId' => null, 'url' => null], json_decode($hub->updates[0]->getData(), true));
   }
@@ -140,12 +151,67 @@ final class DeleteListenerTest extends TestCase
       $event = $this->event($entity);
       $listener->onDeleteBefore($event);
       $listener->onDeleteAfter($event);
+      $listener->onResponse($this->response());
       self::assertSame([], $hub->updates, $name);
     }
 
     $listener = new DeleteListener(MercureFactory::create($hub), $this->urls('/admin/pages'));
     $listener->onDeleteAfter($this->event($this->entity('12')));
+    $listener->onResponse($this->response());
     self::assertSame([], $hub->updates, 'delete_after without delete_before');
+  }
+
+  /**
+   * testDeletionsArePublishedOnceAtTheEndOfTheRequest
+   *
+   * @return void
+   */
+  public function testDeletionsArePublishedOnceAtTheEndOfTheRequest(): void
+  {
+    $hub = new RecordingHub();
+    $listener = new DeleteListener(MercureFactory::create($hub), $this->urls('/admin/pages'));
+    foreach (['1', '2', '3'] as $id)
+    {
+      $event = $this->event($this->entity($id));
+      $listener->onDeleteBefore($event);
+      $listener->onDeleteAfter($event);
+    }
+    self::assertCount(0, $hub->updates, 'Nothing during the deletions');
+
+    $listener->onResponse($this->response(HttpKernelInterface::SUB_REQUEST));
+    self::assertCount(0, $hub->updates, 'Nothing for a sub request');
+
+    $listener->onResponse($this->response());
+    self::assertCount(1, $hub->updates);
+    self::assertSame(['https://example.com/admin/pages/1', 'https://example.com/admin/pages/2', 'https://example.com/admin/pages/3'], $hub->updates[0]->getTopics());
+  }
+
+  /**
+   * testTopicsAreSplit
+   *
+   * @return void
+   */
+  public function testTopicsAreSplit(): void
+  {
+    $hub = new RecordingHub();
+    $listener = new DeleteListener(MercureFactory::create($hub), $this->urls('/admin/pages'));
+    $this->deleteMany($listener, DeleteListener::MAX_TOPICS + 1);
+
+    self::assertSame([DeleteListener::MAX_TOPICS, 1], array_map(static fn (Update $update): int => \count($update->getTopics()), $hub->updates));
+  }
+
+  /**
+   * testStopsAtTheFirstError
+   *
+   * @return void
+   */
+  public function testStopsAtTheFirstError(): void
+  {
+    $hub = $this->createMock(HubInterface::class);
+    $hub->expects(self::once())->method('publish')->willThrowException(new \RuntimeException('Hub unreachable'));
+    $listener = new DeleteListener(MercureFactory::create($hub), $this->urls('/admin/pages'));
+
+    $this->deleteMany($listener, DeleteListener::MAX_TOPICS + 1);
   }
 
   /**
@@ -162,8 +228,40 @@ final class DeleteListenerTest extends TestCase
     $listener->onDeleteBefore($event);
     $listener->reset();
     $listener->onDeleteAfter($event);
+    $listener->onResponse($this->response());
 
     self::assertSame([], $hub->updates);
+  }
+
+  /**
+   * deleteMany
+   *
+   * @param DeleteListener $listener
+   * @param int            $count
+   *
+   * @return void
+   */
+  private function deleteMany(DeleteListener $listener, int $count): void
+  {
+    for ($i = 0; $i < $count; ++$i)
+    {
+      $event = $this->event($this->entity((string) $i));
+      $listener->onDeleteBefore($event);
+      $listener->onDeleteAfter($event);
+    }
+    $listener->onResponse($this->response());
+  }
+
+  /**
+   * response
+   *
+   * @param int $type
+   *
+   * @return ResponseEvent
+   */
+  private function response(int $type = HttpKernelInterface::MAIN_REQUEST): ResponseEvent
+  {
+    return new ResponseEvent($this->createStub(HttpKernelInterface::class), new Request(), $type, new Response());
   }
 
   /**

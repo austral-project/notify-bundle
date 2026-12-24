@@ -253,7 +253,7 @@ Only the users granted `ROLE_ADMIN_ACCESS` in the context `admin` get the cookie
 
 ### Deleted entities
 
-With admin-bundle, when an entity is deleted in the admin (events `austral.admin.object.delete_before` and `austral.admin.object.delete_after`), `{"type": "remove", "tabId": "<tab of the deletion>", "url": "<list of the module>"}` is published on the topic of its form. The other tabs open on this form show a banner (`notify.remove.message`) with a link back to the list (`notify.remove.back`): the page is not redirected. The tab that deleted the entity shows nothing.
+With admin-bundle, when an entity is deleted in the admin (events `austral.admin.object.delete_before` and `austral.admin.object.delete_after`), `{"type": "remove", "tabId": "<tab of the deletion>", "url": "<list of the module>"}` is published on the topic of its form, once at the end of the request (`kernel.response`): one update with the topics of all the entities deleted (by 500), also for the action "delete all"; an update that is not published stops the next ones. The other tabs open on this form show a banner (`notify.remove.message`) with a link back to the list (`notify.remove.back`): the page is not redirected. The tab that deleted the entity shows nothing.
 
 ### Deployments
 
@@ -417,7 +417,7 @@ services:
 With [austral/admin-bundle](https://github.com/austral-project/admin-bundle), the bridge `src/Bridge/Admin/` is loaded (nothing to configure):
 
 - `AdminMercureSubscriber`: the template parameter `mercure` of the admin (state of the deployment, texts of the banners, and on the form of an entity its topic, its active subscriptions and the template `multi-user`), only when Mercure is started for the request;
-- `DeleteListener`: the update `remove` after the deletion of an entity;
+- `DeleteListener`: the update `remove` at the end of a request that deleted entities;
 - `ConfigurationCheckListener`: the checks of the configuration page.
 
 The template `@AustralNotify/admin/multi-user/multi-user.html.twig` can be overridden in `templates/bundles/AustralNotifyBundle/admin/multi-user/multi-user.html.twig`. The texts are in the domain `austral` (`notify.*`).

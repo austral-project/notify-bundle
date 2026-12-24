@@ -47,6 +47,7 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- `Bridge\Admin\Listener\DeleteListener` publishes the deletions once, at the end of the request (`kernel.response`): one update with the topics of all the entities deleted (`MAX_TOPICS` by update) instead of one request to the hub by entity, so "delete all" no longer waits for the hub at each entity nor logs one error by entity when the hub does not answer.
 - The JWT of the subscriber is no longer readable by the scripts (no more `Authorization` header built from the cookie in JavaScript).
 - The identifier of a user outside security-bundle is never given to the other subscribers (SHA-256 hash).
 - The tab of a user is reached only by the subscribers granted for this user; the topics of a user are separated by context (a user of the website does not receive the updates of the admin).

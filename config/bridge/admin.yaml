@@ -18,6 +18,7 @@ services:
     tags:
       - { name: kernel.event_listener, event: 'austral.admin.object.delete_before', method: onDeleteBefore }
       - { name: kernel.event_listener, event: 'austral.admin.object.delete_after', method: onDeleteAfter }
+      - { name: kernel.event_listener, event: 'kernel.response', method: onResponse }
       - { name: kernel.reset, method: reset }
 
   Austral\NotifyBundle\Bridge\Admin\Listener\ConfigurationCheckListener:

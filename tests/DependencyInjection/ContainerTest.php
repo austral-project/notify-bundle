@@ -195,6 +195,7 @@ final class ContainerTest extends TestCase
       [
         ['event' => 'austral.admin.object.delete_before', 'method' => 'onDeleteBefore'],
         ['event' => 'austral.admin.object.delete_after', 'method' => 'onDeleteAfter'],
+        ['event' => 'kernel.response', 'method' => 'onResponse'],
       ],
       $container->findTaggedServiceIds('kernel.event_listener')[DeleteListener::class],
     );

@@ -17,27 +17,44 @@ use Austral\AdminBundle\Event\ObjectAdminEvent;
 use Austral\AdminBundle\Routing\AdminUrlGenerator;
 use Austral\NotifyBundle\Bridge\Admin\EventSubscriber\AdminMercureSubscriber;
 use Austral\NotifyBundle\Mercure\Mercure;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Contracts\Service\ResetInterface;
 
 /**
  * Austral Delete Listener (bridge with admin-bundle).
  *
- * After the deletion of an entity of the admin (also each entity of a truncate), publishes
- * {"type": "remove", "tabId", "url"} to the topic of its form (AdminMercureSubscriber::editTopic()): the other tabs
- * on the form show a banner with a link to the list. tabId is the id of the tab that deleted it, as validated by
- * MercureHttpSubscriber (Mercure::getTabId(), null outside a request with Mercure). The id is read before the deletion (Doctrine may clear it).
- * Events austral.admin.object.delete_before / delete_after; the ids are reset between two requests (kernel.reset).
+ * After the deletion of an entity of the admin, publishes {"type": "remove", "tabId", "url"} to the topic of its form
+ * (AdminMercureSubscriber::editTopic()): the other tabs on the form show a banner with a link to the list. tabId is the
+ * id of the tab that deleted it, as validated by MercureHttpSubscriber (Mercure::getTabId(), null outside a request with
+ * Mercure). The id is read before the deletion (Doctrine may clear it).
+ *
+ * The deletions are published once, at the end of the request (kernel.response: the host of the topics is the one of the
+ * request): one update with the topics of all the entities of the list, by MAX_TOPICS topics. A "delete all" sends one
+ * update, not one by entity, and stops at the first update that is not published (a hub that does not answer).
+ * Events austral.admin.object.delete_before / delete_after; everything is reset between two requests (kernel.reset).
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
 final class DeleteListener implements ResetInterface
 {
   /**
+   * Topics of an update: the size of the request sent to the hub stays small.
+   */
+  public const int MAX_TOPICS = 500;
+
+  /**
    * Topic of the form of the entities being deleted, by object id.
    *
    * @var array<int, string>
    */
   private array $topics = [];
+
+  /**
+   * Topics of the forms of the entities deleted, by URL of their list ('' without URL).
+   *
+   * @var array<string, list<string>>
+   */
+  private array $deleted = [];
 
   /**
    * DeleteListener constructor
@@ -96,13 +113,41 @@ final class DeleteListener implements ResetInterface
     }
     catch (\Throwable)
     {
-      $url = null;
+      $url = '';
     }
-    $this->mercure->publish($topic, [
-      'type' => 'remove',
-      'tabId' => $this->mercure->getTabId(),
-      'url' => $url,
-    ]);
+    $this->deleted[$url][] = $topic;
+  }
+
+  /**
+   * onResponse
+   *
+   * @param ResponseEvent $event
+   *
+   * @return void
+   */
+  public function onResponse(ResponseEvent $event): void
+  {
+    if (!$event->isMainRequest())
+    {
+      return;
+    }
+    $deleted = $this->deleted;
+    $this->deleted = [];
+    foreach ($deleted as $url => $topics)
+    {
+      foreach (array_chunk($topics, self::MAX_TOPICS) as $chunk)
+      {
+        $published = $this->mercure->publish($chunk, [
+          'type' => 'remove',
+          'tabId' => $this->mercure->getTabId(),
+          'url' => '' !== $url ? (string) $url : null,
+        ]);
+        if (!$published)
+        {
+          return;
+        }
+      }
+    }
   }
 
   /**
@@ -111,5 +156,6 @@ final class DeleteListener implements ResetInterface
   public function reset(): void
   {
     $this->topics = [];
+    $this->deleted = [];
   }
 }
