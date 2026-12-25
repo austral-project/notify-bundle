@@ -41,6 +41,7 @@ use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Exception\ServiceNotFoundException;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mercure\Authorization;
@@ -331,6 +332,39 @@ final class ContainerTest extends TestCase
   }
 
   /**
+   * testWithoutHub
+   * "mercure.enabled: false" needs no hub of mercure-bundle; enabled, a missing hub is an error of the container.
+   *
+   * @return void
+   */
+  public function testWithoutHub(): void
+  {
+    $bundles = ['AustralAdminBundle' => \stdClass::class];
+    $container = $this->compile($this->load($bundles, ['mercure' => ['enabled' => false]]), hub: false);
+    $mercure = $container->get(Mercure::class);
+    self::assertInstanceOf(Mercure::class, $mercure);
+    self::assertFalse($mercure->publish('admin', ['type' => 'reload']));
+    self::assertSame([], $mercure->subscriptions('admin'));
+    self::assertInstanceOf(Push::class, $container->get(Push::class));
+
+    $this->expectException(ServiceNotFoundException::class);
+    $this->compile($this->load($bundles), hub: false);
+  }
+
+  /**
+   * testDisabledWithAHub
+   *
+   * @return void
+   */
+  public function testDisabledWithAHub(): void
+  {
+    $mercure = $this->compile($this->load([], ['mercure' => ['enabled' => false]]))->get(Mercure::class);
+
+    self::assertInstanceOf(Mercure::class, $mercure);
+    self::assertInstanceOf(RecordingHub::class, $mercure->getHub(), 'The hub of the application is still given.');
+  }
+
+  /**
    * testNamespace
    *
    * @return void
@@ -364,14 +398,14 @@ final class ContainerTest extends TestCase
    *
    * @param ContainerBuilder $container
    * @param bool             $makePublic
+   * @param bool             $hub        mercure-bundle has a hub
    *
    * @return ContainerBuilder
    */
-  private function compile(ContainerBuilder $container, bool $makePublic = true): ContainerBuilder
+  private function compile(ContainerBuilder $container, bool $makePublic = true, bool $hub = true): ContainerBuilder
   {
     $services = [
-      HubInterface::class,
-      Authorization::class,
+      ...$hub ? [HubInterface::class, Authorization::class] : [],
       'request_stack',
       ServicesStatusChecker::class,
       'cache.app',
@@ -398,9 +432,12 @@ final class ContainerTest extends TestCase
     // The environment variables are resolved as in a dumped container
     $container->compile(true);
 
-    $hub = new RecordingHub();
-    $container->set(HubInterface::class, $hub);
-    $container->set(Authorization::class, new Authorization(new HubRegistry($hub)));
+    if ($hub)
+    {
+      $recordingHub = new RecordingHub();
+      $container->set(HubInterface::class, $recordingHub);
+      $container->set(Authorization::class, new Authorization(new HubRegistry($recordingHub)));
+    }
     $container->set('request_stack', new RequestStack());
     $container->set(ServicesStatusChecker::class, new ServicesStatusChecker(new ArrayAdapter()));
     $container->set('cache.app', new ArrayAdapter());

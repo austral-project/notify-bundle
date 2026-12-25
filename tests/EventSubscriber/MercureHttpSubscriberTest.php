@@ -31,6 +31,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use Ramsey\Uuid\Uuid;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -66,6 +67,9 @@ final class MercureHttpSubscriberTest extends TestCase
       HttpEventInterface::EVENT_AUSTRAL_HTTP_REQUEST => ['onRequest', 512],
       HttpEventInterface::EVENT_AUSTRAL_HTTP_CONTROLLER => ['onController', -1024],
       HttpEventInterface::EVENT_AUSTRAL_HTTP_RESPONSE => ['onResponse', 0],
+      WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_REQUEST => ['onRequest', 512],
+      WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_CONTROLLER => ['onController', -1024],
+      WebsiteHttpEvent::EVENT_AUSTRAL_HTTP_RESPONSE => ['onResponse', 0],
     ], MercureHttpSubscriber::getSubscribedEvents());
     self::assertSame(UserInterface::ROLE_ADMIN_ACCESS, MercureHttpSubscriber::ADMIN_ROLE, 'Role of the admin of security-bundle');
   }
@@ -481,6 +485,32 @@ final class MercureHttpSubscriberTest extends TestCase
 
     $response = $this->responseEvent();
     $subscriber->onResponse($this->event(self::TAB_ID, kernelEvent: $response));
+    self::assertSame(self::TAB_ID, $response->getResponse()->headers->get(Mercure::TAB_HEADER));
+  }
+
+  /**
+   * testWebsiteEvents
+   * The events of the website, dispatched under the names of the constants of their class (HttpListener of http-bundle:
+   * $httpEvent::EVENT_AUSTRAL_HTTP_REQUEST...), reach the subscriber.
+   *
+   * @return void
+   */
+  public function testWebsiteEvents(): void
+  {
+    $mercure = MercureFactory::create(new RecordingHub(factory: new RecordingTokenFactory()), contexts: [Mercure::CONTEXT_WEBSITE]);
+    $dispatcher = new EventDispatcher();
+    $dispatcher->addSubscriber(new MercureHttpSubscriber($mercure));
+    $event = $this->event(self::TAB_ID, $this->websiteEvent());
+
+    $dispatcher->dispatch($event, $event::EVENT_AUSTRAL_HTTP_REQUEST);
+    self::assertSame(Mercure::CONTEXT_WEBSITE, $mercure->getContext());
+
+    $dispatcher->dispatch($event, $event::EVENT_AUSTRAL_HTTP_CONTROLLER);
+    self::assertIsArray($event->getHandler()?->getTemplateParameters()?->getParameter('mercure'));
+
+    $response = $this->responseEvent();
+    $event->setKernelEvent($response);
+    $dispatcher->dispatch($event, $event::EVENT_AUSTRAL_HTTP_RESPONSE);
     self::assertSame(self::TAB_ID, $response->getResponse()->headers->get(Mercure::TAB_HEADER));
   }
 

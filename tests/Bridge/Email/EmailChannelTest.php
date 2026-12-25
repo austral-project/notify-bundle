@@ -17,6 +17,7 @@ use Austral\Contracts\Entity\EntityInterface;
 use Austral\EmailBundle\Entity\Interfaces\EmailTemplateInterface;
 use Austral\EmailBundle\EntityManager\EmailHistoryEntityManager;
 use Austral\EmailBundle\EntityManager\EmailTemplateEntityManager;
+use Austral\EmailBundle\Message\EmailSenderMessage;
 use Austral\EmailBundle\Model\EmailAttachmentFile;
 use Austral\EmailBundle\Model\TemplateEmail;
 use Austral\EmailBundle\Services\EmailDelivery;
@@ -33,13 +34,15 @@ use Psr\Log\LogLevel;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Mailer\MailerInterface;
+use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Notifier\Message\SmsMessage;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 
 /**
- * EmailChannel (bridge with email-bundle): TemplateEmail sent now by EmailSender, queued with scalar values only.
+ * EmailChannel (bridge with email-bundle): TemplateEmail sent now by EmailSender, queued with scalar values only, given
+ * to the queue of email-bundle by the worker.
  */
 #[CoversClass(EmailChannel::class)]
 final class EmailChannelTest extends TestCase
@@ -83,6 +86,44 @@ final class EmailChannelTest extends TestCase
     self::assertFalse($channel->send(TemplateEmail::create('contact'), []));
     self::assertSame([LogLevel::ERROR], $logger->levels());
     self::assertSame('contact', $logger->records[0]['context']['keyname']);
+  }
+
+  /**
+   * testTheWorkerGivesTheEmailToTheQueueOfEmailBundle
+   * One email by notification: its message is tried again by Messenger when the transport fails, it is not sent here.
+   *
+   * @return void
+   */
+  public function testTheWorkerGivesTheEmailToTheQueueOfEmailBundle(): void
+  {
+    $template = $this->createStub(EmailTemplateInterface::class);
+    $template->method('getKeyname')->willReturn('contact');
+    $template->method('getIsEnabled')->willReturn(true);
+    $template->method('getVars')->willReturn([]);
+    $templates = $this->createStub(EmailTemplateEntityManager::class);
+    $templates->method('retrieveByKeyname')->willReturn($template);
+    $statusChecker = $this->createStub(ServicesStatusChecker::class);
+    $statusChecker->method('getServiceIsRunByCommand')->willReturn(true);
+    $messages = [];
+    $bus = $this->createStub(MessageBusInterface::class);
+    $bus->method('dispatch')->willReturnCallback(static function (object $message) use (&$messages): Envelope {
+      $messages[] = $message;
+
+      return new Envelope($message);
+    });
+    $mailer = $this->createMock(MailerInterface::class);
+    $mailer->expects(self::never())->method('send');
+    $delivery = $this->delivery(mailer: $mailer);
+    $channel = new EmailChannel($this->sender($templates, $delivery, $statusChecker, $bus), $delivery);
+
+    $payload = $channel->normalize(TemplateEmail::create('contact')->language('fr'), []);
+    self::assertNotNull($payload);
+    [$email, $recipients] = $channel->denormalize($payload);
+
+    self::assertTrue($channel->send($email, $recipients));
+    self::assertCount(1, $messages);
+    self::assertInstanceOf(EmailSenderMessage::class, $messages[0]);
+    self::assertSame('contact', $messages[0]->getEmailTemplateKeyname());
   }
 
   /**
@@ -224,13 +265,14 @@ final class EmailChannelTest extends TestCase
    *
    * @param EntityManagerInterface|null $entityManager
    * @param RecordingLogger|null        $logger
+   * @param MailerInterface|null        $mailer
    *
    * @return EmailDelivery
    */
-  private function delivery(?EntityManagerInterface $entityManager = null, ?RecordingLogger $logger = null): EmailDelivery
+  private function delivery(?EntityManagerInterface $entityManager = null, ?RecordingLogger $logger = null, ?MailerInterface $mailer = null): EmailDelivery
   {
     return new EmailDelivery(
-      $this->createStub(MailerInterface::class),
+      $mailer ?? $this->createStub(MailerInterface::class),
       $this->renderer(),
       $this->createStub(EmailHistoryEntityManager::class),
       $entityManager ?? $this->createStub(EntityManagerInterface::class),

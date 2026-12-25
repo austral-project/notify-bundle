@@ -14,7 +14,7 @@ Notifications of the site sent at once or by a Messenger worker (emails of email
 
 - PHP 8.4 or higher
 - Symfony 7.4
-- A Mercure hub (symfony/mercure-bundle, installed with the bundle)
+- A Mercure hub (symfony/mercure-bundle, installed with the bundle), except with `mercure.enabled: false`
 - Optional:
   - symfony/messenger, to send the notifications with a worker;
   - the transports of symfony/notifier of the project (texter, chatter, notifier), for SMS, chat messages and notifications;
@@ -32,7 +32,7 @@ composer require austral/notify-bundle
 
 The Flex recipe registers the bundle, copies `config/packages/austral_notify.yaml` and `config/routes/austral_notify.yaml`, and adds `AUSTRAL_NOTIFY_DEPLOYMENT_KEY` (empty) to `.env`. Then:
 
-1. Configure the Mercure hub (recipe of symfony/mercure-bundle: `MERCURE_URL`, `MERCURE_PUBLIC_URL`, `MERCURE_JWT_SECRET` in `.env.local`). The public URL of the hub must be on the domain of the site (or a sub-domain of it): the browser sends the cookie of the subscriber to the hub.
+1. Configure the Mercure hub (recipe of symfony/mercure-bundle: `MERCURE_URL`, `MERCURE_PUBLIC_URL`, `MERCURE_JWT_SECRET` in `.env.local`). The public URL of the hub must be on the domain of the site (or a sub-domain of it): the browser sends the cookie of the subscriber to the hub. See [Hub](#hub) for the version of its protocol.
 2. Set `austral_notify.mercure.domain`, or restrict the hosts with `framework.trusted_hosts` (see [Warnings](#warnings)).
 3. Optional: route `Austral\NotifyBundle\Message\PushMessage` to a transport (see [Asynchronous sending](#asynchronous-sending)).
 4. Optional: write the deployment key (see [Deployments](#deployments)).
@@ -88,6 +88,34 @@ austral_notify:
 A context of `deployment.contexts` missing from `mercure.contexts` makes the configuration invalid (the message names the contexts): with `mercure.contexts: [ website ]` only, set `deployment.contexts` too (`[ website ]` or `[]`).
 
 The XML namespace of the configuration is `https://austral.dev/schema/dic/austral_notify`.
+
+### Hub
+
+`protocol_version` of symfony/mercure-bundle 0.7 must be the one of the hub. It is `1.0` by default: write `0.x` for an older hub.
+
+```yaml
+# config/packages/mercure.yaml
+mercure:
+  hubs:
+    default:
+      url: '%env(MERCURE_URL)%'                 # address of the hub for PHP
+      public_url: '%env(MERCURE_PUBLIC_URL)%'   # address of the hub for the browser
+      protocol_version: '1.0'
+      jwt:
+        secret: '%env(MERCURE_JWT_SECRET)%'
+        publish: ['*']
+        claims:                                 # needed by the protocol 1.0 with "secret"
+          iss: https://www.example.com          # who signs the tokens: the site
+          sub: my-site                          # for whom: the application
+          client_id: my-site
+```
+
+| | `0.x` | `1.0` |
+|---|---|---|
+| `jwt.claims` | not needed | `iss`, `sub` and `client_id` needed: the container is not built without them |
+| Cookie | `mercureAuthorization` | `__Secure-mercure_access_token`: the public URL of the hub must be in HTTPS |
+
+With `austral_notify.mercure.enabled: false`, the application needs no hub: `mercure.hubs` can be empty.
 
 ## Usage
 
@@ -147,9 +175,11 @@ These notifications are always sent at once (they cannot be queued):
 - a `Notification` of a class of the project, with an exception, or with recipients that are not `Recipient`;
 - an `Update` whose topics cannot be turned into IRIs (no `mercure.domain` and no request).
 
-When the message cannot be dispatched, the notifications are sent at once (a warning is logged). The handler `Austral\NotifyBundle\Message\PushMessageHandler` (tag `messenger.message_handler`) sends each notification of the message with its channel; an unknown channel or an invalid payload is logged and the other notifications are sent. It never throws: a failed notification is logged and not retried. The entity of a `TemplateEmail` is queued by its class and id and read again by the worker (`EmailDelivery::findObject()` of email-bundle).
+When the message cannot be dispatched, the notifications are sent at once (a warning is logged). The handler `Austral\NotifyBundle\Message\PushMessageHandler` (tag `messenger.message_handler`) sends each notification of the message with its channel; an unknown channel or an invalid payload is logged and the other notifications are sent. It never throws: a failed notification is logged and not retried (a retry would send the others again), except an email, tried again alone (see below). The entity of a `TemplateEmail` is queued by its class and id and read again by the worker (`EmailDelivery::findObject()` of email-bundle).
 
-The bundle does not configure Messenger: route the message to a transport of the project.
+The worker gives the email of a `TemplateEmail` to the queue of email-bundle (`Austral\EmailBundle\Message\EmailSenderMessage`): when the mail server fails, email-bundle lets Messenger try this email again (`retry_strategy`), and it is sent once. Route this message too: without its routing, the email is sent at once by the worker, without another try.
+
+The bundle does not configure Messenger: route the messages to a transport of the project.
 
 ```yaml
 # config/packages/messenger.yaml
@@ -159,6 +189,7 @@ framework:
       async: '%env(MESSENGER_TRANSPORT_DSN)%'
     routing:
       'Austral\NotifyBundle\Message\PushMessage': async
+      'Austral\EmailBundle\Message\EmailSenderMessage': async   # with email-bundle
 ```
 
 ```bash
@@ -186,6 +217,35 @@ The id of the tab is a UUID, sent by the scripts in the header `austral-tab-uuid
 
 The topic of a context is the topic "for everyone" of this context. A general announcement to the visitors of the website, logged in or not, is published on `website` (with `website` in `mercure.contexts`): `$this->mercure->publish('website', ['type' => 'hook', 'announcement' => 12])`. The website has no script in the browser yet (it will come with website-bundle): see [Scripts](#scripts).
 
+Nobody listens to a topic of the project until a page subscribes to it. Subscribe the page in a listener of the request, after `MercureHttpSubscriber` and before the controller:
+
+```php
+use Austral\HttpBundle\Event\Interfaces\HttpEventInterface;
+use Austral\NotifyBundle\EventSubscriber\MercureHttpSubscriber;
+use Austral\NotifyBundle\Mercure\Mercure;
+use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+
+final class OrderTopicSubscriber implements EventSubscriberInterface
+{
+  public function __construct(private readonly Mercure $mercure) {}
+
+  public static function getSubscribedEvents(): array
+  {
+    // On the website: MercureHttpSubscriber::EVENT_WEBSITE_REQUEST
+    return [HttpEventInterface::EVENT_AUSTRAL_HTTP_REQUEST => ['onRequest', MercureHttpSubscriber::PRIORITY_REQUEST - 1]];
+  }
+
+  public function onRequest(HttpEventInterface $httpEvent): void
+  {
+    $route = $httpEvent->getKernelEvent()?->getRequest()->attributes->get('_route');
+    if (Mercure::CONTEXT_ADMIN === $this->mercure->getContext() && 'austral_admin.module.orders.list' === $route)
+    {
+      $this->mercure->subscribe('admin/orders');
+    }
+  }
+}
+```
+
 #### Publish
 
 ```php
@@ -201,7 +261,7 @@ $this->mercure->publish(['website', 'https://example.com/news'], ['type' => 'hoo
 
 #### Contexts and cookie of the subscriber
 
-In the requests of the contexts of `mercure.contexts` (HTTP events of http-bundle), `MercureHttpSubscriber`:
+In the requests of the contexts of `mercure.contexts` (HTTP events of http-bundle, and those of website-bundle for `website`), `MercureHttpSubscriber`:
 
 - subscribes the page to its topics: `<context>`, and with a logged in user `<context>/user/<id>` and `<context>/user/<id>/tab/<id of the tab>`; the bridges add the topics of the page (form of an entity);
 - sets the cookie of the subscriber (`Authorization` of symfony/mercure), with the user in its payload;
@@ -351,10 +411,12 @@ npm run build
 |---|---|
 | `{"type": "deployment", "status": "start"\|"stop"}` | banner of the deployment |
 | `{"type": "remove", "tabId", "url"}` | banner of the deleted entity, link to `url` (same origin only), not in the tab `tabId` |
-| `{"type": "reload"\|"refresh", "url", "reloadElements"}` | loads again the page (`url` empty or `current`) or a URL of the same origin (another URL is ignored); `reloadElements`: CSS selectors, none: the page |
+| `{"type": "reload"\|"refresh", "url", "reloadElements"}` | loads again the page (`url` empty or `current`) or a URL of the same origin (another URL is ignored); `reloadElements`: CSS selectors of the elements to replace, none: see below. `reload` also updates the title and the classes of the page |
 | `{"event": {"name", "query"}}`, `{"events": [{"name", "query", "vars"}]}` | events dispatched on the elements of the selector `query` |
 | `{"type": "hook"}` | hook `mercure.event` (`{module, data}`) |
 | subscription event of the hub | users on the same form |
+
+Without `reloadElements`, the content of the page of the administration (`#austral-admin-content`) is replaced; any other page, or another URL, is loaded again by the browser. Nothing is done when the user has typed something in it: it would be lost. The elements of `reloadElements` are always replaced, with what is typed in them.
 
 An invalid selector received from the hub is ignored (`console.warn`). Hooks: `mercure.initialise` (`{module}`) before the `EventSource` is opened, `mercure.event` for the type `hook`. The DOM event `mercure::initialise` opens the `EventSource` again. The banners are stacked at the bottom of the window, in live regions (`polite`, `assertive` for the errors), each with a close button (`notify.banner.close`); their colors are variables of the theme of design-bundle.
 
@@ -407,6 +469,7 @@ services:
 - **Domain of the hub.** The public URL of the hub must be on the domain of the site or a sub-domain of it: otherwise the cookie of the subscriber cannot be set (the error is logged and the page has no Mercure).
 - **One cookie by browser.** The cookie of the subscriber has one name by hub, and each page sets it with its own topics (its tab, its form): the browser keeps one cookie for all its tabs. After a page loaded in another tab (a new login, another form), an `EventSource` of a former tab that reconnects (network, hub restarted) gets the cookie of the other tab: the topics of its tab and of its form are lost until it is reloaded.
 - **Admin and website on the same hub.** With `admin` and `website` in `mercure.contexts` and the same domain of hub, a visit of the website writes the cookie of the admin again, with the topics of the website only: an admin open in the same browser that reconnects loses its topics until it is reloaded. `Mercure` uses the default hub of mercure-bundle only.
+- **Shared cache and website.** With `website` in `mercure.contexts`, each page sets the cookie of its visitor (a token) and has its own `tabId`: never put these pages in a shared cache (CDN, `s-maxage`).
 - **Path of the cookie.** symfony/mercure sets the cookie on the path of the public URL of the hub (`/.well-known/mercure`): the browser sends it only to the hub, never to the pages of the site. A page of the admin without a granted user cannot know whether the cookie exists, so it always clears it (`Set-Cookie` on the login page); the logout is also covered by the listener of mercure-bundle. A user who is no longer granted and opens no page of the admin keeps the cookie until the expiry of its JWT (see the lifetime of the cookie in [Contexts and cookie of the subscriber](#contexts-and-cookie-of-the-subscriber)).
 - **Updates of `Push`.** An `Update` given to `Push` is always private. A subscriber that is not granted its topics (an anonymous visitor of the website, a page of another context) does not receive it: publish public updates with `Mercure::publish(..., private: false)`.
 - **Worker.** When the web server and the worker do not share the pool `austral_tools.status.cache_pool` (default `cache.app` on the filesystem, in separate containers), the worker is never seen and every notification is sent at once.

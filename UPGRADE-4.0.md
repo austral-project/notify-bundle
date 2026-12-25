@@ -340,7 +340,7 @@ The JavaScript module `Mercure` is moved from design-bundle (`assets/modules/Mer
 | `Response.js` of design-bundle copied `body[data-mercure]` after a reload | hook `response.refresh` of the module: `body[data-mercure]` of the new page is copied only when it has the same `tabId` (otherwise the current parameters and `EventSource` are kept) |
 | `alertMessage` (HTML of an alert) | removed |
 | `eventsRefreshUrl` | removed |
-| `reload` / `refresh` on any URL | same origin only (another URL is ignored, `console.warn`); `reloadElements` absent: `[]` |
+| `reload` / `refresh` on any URL | same origin only (another URL is ignored, `console.warn`); `reloadElements` absent: the content of the page of the administration, else the whole page; nothing when the user has typed something in it |
 | `event` / `events` ignored for the user who published them (`data.user.id`) | dispatched for every subscriber; `events` need `name` and `query`; an invalid selector is ignored |
 | (none) | `deployment`, `remove`, subscription events (users on the same form) |
 

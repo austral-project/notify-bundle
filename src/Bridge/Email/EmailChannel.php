@@ -26,11 +26,20 @@ use Austral\NotifyBundle\Channel\PushChannelInterface;
  * sent now or by its worker. Queued with its key, language, entity (class and id, read again by the worker),
  * variables, HTML variables and attachments; an email with secret variables is never queued (sent now).
  *
+ * In the worker, the email is given to the queue of email-bundle (EmailSenderMessage, async: true): when the transport
+ * fails, Messenger tries this email again, without the other notifications of the PushMessage. Without a routing for
+ * EmailSenderMessage, it is sent at once by the bus, once.
+ *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
 final class EmailChannel implements PushChannelInterface
 {
   public const string NAME = 'email';
+
+  /**
+   * @var \WeakMap<TemplateEmail, true> the emails read from a PushMessage, by the worker
+   */
+  private \WeakMap $queued;
 
   /**
    * EmailChannel constructor
@@ -42,6 +51,7 @@ final class EmailChannel implements PushChannelInterface
     private readonly EmailSender $sender,
     private readonly EmailDelivery $delivery,
   ) {
+    $this->queued = new \WeakMap();
   }
 
   /**
@@ -65,7 +75,7 @@ final class EmailChannel implements PushChannelInterface
    */
   public function send(object $notification, array $recipients): bool
   {
-    return $notification instanceof TemplateEmail && $this->sender->send($notification, async: false);
+    return $notification instanceof TemplateEmail && $this->sender->send($notification, async: isset($this->queued[$notification]));
   }
 
   /**
@@ -112,6 +122,8 @@ final class EmailChannel implements PushChannelInterface
     {
       $email->attach(EmailAttachmentFile::fromArray(\is_array($attachment) ? $attachment : []));
     }
+
+    $this->queued[$email] = true;
 
     return [$email, []];
   }

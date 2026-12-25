@@ -26,7 +26,8 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 /**
  * Austral Mercure Http Subscriber.
  *
- * Mercure in the requests of the enabled contexts (austral_notify.mercure.contexts, HTTP events of http-bundle):
+ * Mercure in the requests of the enabled contexts (austral_notify.mercure.contexts, HTTP events of http-bundle and of
+ * website-bundle, which gives its own names to its events):
  * - request: the id of the tab (header "austral-tab-uuid" of the request, a new one otherwise) and the topics
  *   of every page: "<context>", and when a user is logged in "<context>/user/<id>" and
  *   "<context>/user/<id>/tab/<id of the tab>" (Mercure::userTopic(), Mercure::tabTopic());
@@ -47,7 +48,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 final class MercureHttpSubscriber implements EventSubscriberInterface
 {
   /**
-   * Priority of the request: after the subscribers of the contexts (admin: 1024), which set the handler.
+   * Priority of the request: after the subscribers of the contexts (admin and website: 1024), which set the handler.
    */
   public const int PRIORITY_REQUEST = 512;
 
@@ -55,6 +56,14 @@ final class MercureHttpSubscriber implements EventSubscriberInterface
    * Priority of the controller: after the bridges.
    */
   public const int PRIORITY_CONTROLLER = -1024;
+
+  /**
+   * Names of the events of the context "website": constants EVENT_AUSTRAL_HTTP_* of
+   * Austral\WebsiteBundle\Event\WebsiteHttpEvent (website-bundle is not a dependency of the bundle).
+   */
+  public const string EVENT_WEBSITE_REQUEST = 'austral.event.http.website.request';
+  public const string EVENT_WEBSITE_CONTROLLER = 'austral.event.http.website.controller';
+  public const string EVENT_WEBSITE_RESPONSE = 'austral.event.http.website.response';
 
   /**
    * Role of the users of the admin (UserInterface::ROLE_ADMIN_ACCESS of security-bundle, suggested only).
@@ -91,6 +100,9 @@ final class MercureHttpSubscriber implements EventSubscriberInterface
       HttpEventInterface::EVENT_AUSTRAL_HTTP_REQUEST => ['onRequest', self::PRIORITY_REQUEST],
       HttpEventInterface::EVENT_AUSTRAL_HTTP_CONTROLLER => ['onController', self::PRIORITY_CONTROLLER],
       HttpEventInterface::EVENT_AUSTRAL_HTTP_RESPONSE => ['onResponse', 0],
+      self::EVENT_WEBSITE_REQUEST => ['onRequest', self::PRIORITY_REQUEST],
+      self::EVENT_WEBSITE_CONTROLLER => ['onController', self::PRIORITY_CONTROLLER],
+      self::EVENT_WEBSITE_RESPONSE => ['onResponse', 0],
     ];
   }
 

@@ -100,8 +100,9 @@ final class Mercure implements ResetInterface
   /**
    * Mercure constructor
    *
-   * @param HubInterface             $hub           default hub of symfony/mercure-bundle
-   * @param Authorization            $authorization cookie of the subscriber
+   * @param HubInterface|null        $hub           default hub of symfony/mercure-bundle, null only when Mercure is
+   *                                                disabled and the application has no hub
+   * @param Authorization|null       $authorization cookie of the subscriber, null as the hub
    * @param RequestStack             $requestStack
    * @param HttpClientInterface|null $httpClient    subscriptions API
    * @param LoggerInterface|null     $logger
@@ -111,8 +112,8 @@ final class Mercure implements ResetInterface
    * @param bool                     $subscriptions austral_notify.mercure.subscriptions
    */
   public function __construct(
-    private readonly HubInterface $hub,
-    private readonly Authorization $authorization,
+    private readonly ?HubInterface $hub,
+    private readonly ?Authorization $authorization,
     private readonly RequestStack $requestStack,
     private readonly ?HttpClientInterface $httpClient = null,
     private readonly ?LoggerInterface $logger = null,
@@ -191,10 +192,12 @@ final class Mercure implements ResetInterface
    * getHub
    *
    * @return HubInterface
+   *
+   * @throws \LogicException when the application has no hub (Mercure disabled)
    */
   public function getHub(): HubInterface
   {
-    return $this->hub;
+    return $this->hub ?? throw new \LogicException('The application has no Mercure hub ("mercure.hubs" of symfony/mercure-bundle).');
   }
 
   /**
@@ -241,7 +244,7 @@ final class Mercure implements ResetInterface
     }
     try
     {
-      $this->hub->publish(new Update(
+      $this->getHub()->publish(new Update(
         array_map($this->topic(...), (array) $topics),
         json_encode($data, \JSON_THROW_ON_ERROR),
         $private,
@@ -409,11 +412,11 @@ final class Mercure implements ResetInterface
     if ($this->isProtocolV1())
     {
       $topics = [] === $events ? $exact : array_filter(['exact' => $exact, 'urlpattern' => $events]);
-      $this->authorization->setCookie($request, [new Grant([Grant::ACTION_SUBSCRIBE], $topics, $payload)]);
+      $this->authorization()->setCookie($request, [new Grant([Grant::ACTION_SUBSCRIBE], $topics, $payload)]);
 
       return;
     }
-    $this->authorization->setCookie(
+    $this->authorization()->setCookie(
       $request,
       [new Grant([Grant::ACTION_SUBSCRIBE], array_merge($exact, $events))],
       null,
@@ -439,7 +442,7 @@ final class Mercure implements ResetInterface
   {
     try
     {
-      $response->headers->setCookie($this->authorization->createClearCookie($request));
+      $response->headers->setCookie($this->authorization()->createClearCookie($request));
 
       return true;
     }
@@ -474,7 +477,7 @@ final class Mercure implements ResetInterface
     {
       $parameters[] = ($v1 ? 'match_urlpattern=' : 'topic=').rawurlencode($selector);
     }
-    $url = $this->hub->getPublicUrl();
+    $url = $this->getHub()->getPublicUrl();
 
     return [] === $parameters ? $url : $url.(str_contains($url, '?') ? '&' : '?').implode('&', $parameters);
   }
@@ -490,15 +493,16 @@ final class Mercure implements ResetInterface
    */
   public function subscriptions(string $topic): array
   {
-    $factory = $this->hub->getFactory();
-    if (!$this->isSubscriptionsEnabled() || null === $this->httpClient || null === $factory)
+    $factory = $this->isSubscriptionsEnabled() ? $this->getHub()->getFactory() : null;
+    if (null === $this->httpClient || null === $factory)
     {
       return [];
     }
     try
     {
       $path = $this->subscriptionsPath($this->topic($topic));
-      $hubUrl = $this->hub instanceof RemoteHubInterface ? $this->hub->getUrl() : $this->hub->getPublicUrl();
+      $hub = $this->getHub();
+      $hubUrl = $hub instanceof RemoteHubInterface ? $hub->getUrl() : $hub->getPublicUrl();
       $response = $this->httpClient->request('GET', rtrim($hubUrl, '/').substr($path, \strlen('/.well-known/mercure')), [
         'auth_bearer' => $factory->create([new Grant([Grant::ACTION_SUBSCRIBE], [$path])]),
         'timeout' => 2,
@@ -539,13 +543,25 @@ final class Mercure implements ResetInterface
   }
 
   /**
+   * authorization
+   *
+   * @return Authorization
+   *
+   * @throws \LogicException when the application has no hub (Mercure disabled)
+   */
+  private function authorization(): Authorization
+  {
+    return $this->authorization ?? throw new \LogicException('The application has no Mercure hub ("mercure.hubs" of symfony/mercure-bundle).');
+  }
+
+  /**
    * isProtocolV1
    *
    * @return bool
    */
   private function isProtocolV1(): bool
   {
-    return ProtocolVersion::V1 === $this->hub->getProtocolVersion();
+    return ProtocolVersion::V1 === $this->getHub()->getProtocolVersion();
   }
 
   /**

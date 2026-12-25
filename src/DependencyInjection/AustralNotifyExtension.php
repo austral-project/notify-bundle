@@ -14,17 +14,21 @@ declare(strict_types=1);
 namespace Austral\NotifyBundle\DependencyInjection;
 
 use Austral\NotifyBundle\Deployment\Deployment;
+use Austral\NotifyBundle\Mercure\Mercure;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Mercure\Authorization;
+use Symfony\Component\Mercure\HubInterface;
 
 /**
  * Austral Notify Extension.
  *
  * Bridges: config/bridge/admin.yaml when AustralAdminBundle is enabled, config/bridge/email.yaml when
- * AustralEmailBundle is enabled.
+ * AustralEmailBundle is enabled. The hub of mercure-bundle is needed only when austral_notify.mercure.enabled is true.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */
@@ -51,6 +55,13 @@ class AustralNotifyExtension extends Extension
 
     $loader = new YamlFileLoader($container, new FileLocator(\dirname(__DIR__, 2).'/config'));
     $loader->load('services.yaml');
+    if (!$config['mercure']['enabled'])
+    {
+      // Without Mercure, the application needs no hub: the ones of mercure-bundle are given when they exist
+      $container->getDefinition(Mercure::class)
+        ->setArgument('$hub', new Reference(HubInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE))
+        ->setArgument('$authorization', new Reference(Authorization::class, ContainerInterface::NULL_ON_INVALID_REFERENCE));
+    }
     $container->getDefinition(Deployment::class)->setArgument('$cache', new Reference($config['deployment']['cache_pool']));
     if ($this->isBundleEnabled($container, 'AustralAdminBundle'))
     {

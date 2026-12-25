@@ -21,8 +21,8 @@ use Psr\Log\LoggerInterface;
  * Austral Push Message Handler.
  *
  * Sends the notifications of a PushMessage now, each with its channel. An unknown channel or an invalid payload is
- * logged and the other notifications are sent; nothing is thrown (a retry would send them again). Service tagged
- * messenger.message_handler.
+ * logged and the other notifications are sent; nothing is thrown (a retry would send them again): only an email is
+ * tried again, in its own message (EmailChannel). Service tagged messenger.message_handler.
  *
  * @author Matthieu Beurel <matthieu@austral.dev>
  */

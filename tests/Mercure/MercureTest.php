@@ -27,6 +27,7 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mercure\Jwt\Grant;
 use Symfony\Component\Mercure\ProtocolVersion;
@@ -149,6 +150,24 @@ final class MercureTest extends TestCase
     $hub = new RecordingHub();
     self::assertFalse(MercureFactory::create($hub, enabled: false)->publish('admin', ['type' => 'reload']));
     self::assertSame([], $hub->updates);
+  }
+
+  /**
+   * testWithoutHub
+   * Mercure disabled in an application without hub.
+   *
+   * @return void
+   */
+  public function testWithoutHub(): void
+  {
+    $mercure = new Mercure(null, null, new RequestStack(), enabled: false);
+
+    self::assertFalse($mercure->publish('admin', ['type' => 'reload']));
+    self::assertSame([], $mercure->subscriptions('admin'));
+    self::assertFalse($mercure->deauthorize(new Request(), new Response()));
+
+    $this->expectException(\LogicException::class);
+    $mercure->getHub();
   }
 
   /**

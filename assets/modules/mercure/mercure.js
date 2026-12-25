@@ -32,7 +32,9 @@ import Presence from "./presence.js";
  * - {"type": "remove", "tabId", "url"}: the entity of the form has been deleted (by another tab): banner with a
  *   link to the list;
  * - {"type": "reload"|"refresh", "url", "reloadElements"}: the page ("current", or no url) or a URL of the same
- *   origin is loaded again (another URL is ignored); reloadElements: selectors (none: the page);
+ *   origin is loaded again (another URL is ignored); reloadElements: selectors of the elements replaced. Without them,
+ *   the content of the page of the administration is replaced (CONTENT_SELECTOR), another page (or another URL) is
+ *   loaded again by the browser; nothing is done when the user has typed something there, which would be lost;
  * - {"event": {"name", "query"}} / {"events": [{"name", "query", "vars"}]}: events dispatched on the elements;
  * The URLs (reload, refresh, link of a banner) are followed only on the origin of the page, and an invalid selector
  * received from the hub is ignored (console warning).
@@ -50,12 +52,20 @@ export default class Mercure extends abstractModule {
    */
   static TAB_HEADER = "austral-tab-uuid";
 
+  /**
+   * Content of the pages of the administration (layout of admin-bundle).
+   *
+   * @type {string}
+   */
+  static CONTENT_SELECTOR = "#austral-admin-content";
+
   create() {
     super.create();
     this.parameters = {};
     this.presenceTemplate = null;
     this.eventSource = null;
     this.presence = null;
+    this.typedElements = new Set();
     this.banner = new Banner();
   }
 
@@ -83,6 +93,12 @@ export default class Mercure extends abstractModule {
       }
     });
     DomEventManager.addListener("mercure::initialise", this.initialise.bind(this));
+    // The fields changed by the user, not by the scripts (event.isTrusted)
+    ["input", "change"].forEach((name) => document.addEventListener(name, (event) => {
+      if (event.isTrusted) {
+        this.typedElements.add(event.target);
+      }
+    }, true));
     const presenceTemplate = this.readParameters().presenceTemplate;
     this.presenceTemplate = typeof presenceTemplate === "string" ? presenceTemplate : "";
     await this.initialise();
@@ -208,15 +224,11 @@ export default class Mercure extends abstractModule {
         console.warn("Mercure - URL of another origin ignored");
       } else {
         const selectors = data.reloadElements === undefined || data.reloadElements === null ? [] : (Array.isArray(data.reloadElements) ? data.reloadElements : [data.reloadElements]);
-        const response = new Response(false,
-          false,
-          data.type === "reload",
-          selectors.filter((selector) => this.isSelector(selector)),
-          []
-        );
-        const request = new Request(url, "GET");
-        await request.execute(response);
-        DomEventManager.dispatch("components::load");
+        if (selectors.length > 0) {
+          await this.reload(url, data.type, selectors.filter((selector) => this.isSelector(selector)));
+        } else {
+          await this.reloadPage(url, data.type);
+        }
       }
     }
 
@@ -239,6 +251,58 @@ export default class Mercure extends abstractModule {
     if (data.type === "hook") {
       await Hook.run("mercure.event", { module: this, data: data });
     }
+  }
+
+  /**
+   * Loads a URL again and replaces the elements.
+   *
+   * @param {string} url
+   * @param {string} type "reload" (also the title and the classes of the page) or "refresh"
+   * @param {Array<string>} selectors
+   * @return {Promise<void>}
+   */
+  async reload(url, type, selectors) {
+    const response = new Response(false, false, type === "reload", selectors, []);
+    const request = new Request(url, "GET");
+    await request.execute(response);
+    DomEventManager.dispatch("components::load");
+    DomEventManager.dispatch("reload-trigger::load");
+  }
+
+  /**
+   * Loads the page again without the elements to replace: its content in the administration, else the whole page by the
+   * browser.
+   *
+   * @param {string} url
+   * @param {string} type
+   * @return {Promise<void>}
+   */
+  async reloadPage(url, type) {
+    const content = url === window.location.href ? document.querySelector(Mercure.CONTENT_SELECTOR) : null;
+    if (this.isTyped(content || document)) {
+      Debug.log("Mercure - Page not loaded again: something is typed in it");
+      return;
+    }
+    if (content) {
+      await this.reload(url, type, [Mercure.CONTENT_SELECTOR]);
+    } else if (url === window.location.href) {
+      window.location.reload();
+    } else {
+      window.location.assign(url);
+    }
+  }
+
+  /**
+   * @param {Document|Element} area
+   * @return {boolean} the user changed a field still in this area
+   */
+  isTyped(area) {
+    this.typedElements.forEach((element) => {
+      if (!document.contains(element)) {
+        this.typedElements.delete(element);
+      }
+    });
+    return Array.from(this.typedElements).some((element) => area.contains(element));
   }
 
   /**

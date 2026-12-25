@@ -28,6 +28,9 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Changed
 
+- **BREAKING** An update `reload` or `refresh` without `reloadElements` loads the content of the page again: `#austral-admin-content` in the administration, the whole page (by the browser) elsewhere or for another URL; the page was requested, but nothing changed. Nothing is done when the user has typed something in it.
+- **BREAKING** The worker gives the email of a `TemplateEmail` to the queue of email-bundle (`EmailSenderMessage`) instead of sending it: route this message to have a failed email tried again by Messenger. The email is sent once.
+- `Mercure`: `$hub` and `$authorization` accept `null` (Mercure disabled in an application without hub); `getHub()` then throws a `\LogicException`.
 - **BREAKING** PHP 8.4, Symfony 7.4, symfony/mercure `^0.10`, symfony/mercure-bundle `^0.7`, symfony/notifier `^7.4`; every PHP file is in strict mode (`declare(strict_types=1)`).
 - **BREAKING** `Push` has a new API: one object by notification given to `add()`; `push(?bool $async = null)` instead of `push(bool $clear = true, ?bool $async = null)`. `Push` and `Mercure` are final.
 - **BREAKING** An `Update` given to `Push` is always published private; a public update is published by `Mercure::publish($topics, $data, private: false)`.
@@ -47,6 +50,9 @@ Rewrite of the bundle for Austral 4.0. See [UPGRADE-4.0](UPGRADE-4.0.md).
 
 ### Fixed
 
+- The context `website` had no effect: `MercureHttpSubscriber` now listens to the events of `WebsiteHttpEvent` of website-bundle, which have their own names (`austral.event.http.website.*`). The class of the event is still not a dependency.
+- `mercure.enabled: false` needs no hub any more: the container was not built without `mercure.hubs`.
+- After a `reload` or a `refresh`, the links and the forms of the elements replaced are loaded in AJAX again (`reload-trigger::load`).
 - `Bridge\Admin\Listener\DeleteListener` publishes the deletions once, at the end of the request (`kernel.response`): one update with the topics of all the entities deleted (`MAX_TOPICS` by update) instead of one request to the hub by entity, so "delete all" no longer waits for the hub at each entity nor logs one error by entity when the hub does not answer.
 - The JWT of the subscriber is no longer readable by the scripts (no more `Authorization` header built from the cookie in JavaScript).
 - The identifier of a user outside security-bundle is never given to the other subscribers (SHA-256 hash).

@@ -23,7 +23,8 @@ use Symfony\Component\Config\Definition\ConfigurationInterface;
  * austral_notify:
  *   async:              Push sends with Messenger when a worker messenger:consume runs (at once otherwise)
  *   mercure:
- *     enabled:          cookie of the subscriber, template parameter "mercure" and updates of the pages
+ *     enabled:          cookie of the subscriber, template parameter "mercure" and updates of the pages (false: no hub
+ *                       is needed)
  *     domain:           domain of the topics (https://<domain>/<topic>), null: the host of the request
  *     contexts:         HTTP contexts of Austral with Mercure: admin, website
  *     subscriptions:    the hub has the "subscriptions" directive: active subscriptions (simultaneous editing)
